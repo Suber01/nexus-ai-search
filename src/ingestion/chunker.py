@@ -1,5 +1,6 @@
 import re
 
+
 def split_text(text, separator):
     if not separator:
         return list(text)
@@ -15,29 +16,16 @@ def split_text(text, separator):
         if i + 1 < len(parts):
             piece += parts[i + 1]
 
-        chunks.append(piece)
+        if piece:
+            chunks.append(piece)
 
     return chunks
 
-def merge_splits(splits, chunk_size):
-    chunks = []
-    current_chunk = ""
-
-    for split in splits:
-        if len(current_chunk) + len(split) <= chunk_size:
-            current_chunk += split
-        else:
-            chunks.append(current_chunk)
-            current_chunk = split
-
-    if current_chunk:
-        chunks.append(current_chunk)
-
-    return chunks
 
 def recursive_split(text, chunk_size, separators):
     if len(text) <= chunk_size:
         return [text]
+
     if not separators:
         return list(text)
 
@@ -49,29 +37,100 @@ def recursive_split(text, chunk_size, separators):
     good_splits = []
 
     for split in splits:
-        if len(split)<=chunk_size:
+        if len(split) <= chunk_size:
             good_splits.append(split)
         else:
             good_splits.extend(
                 recursive_split(
-                    split, chunk_size, remaining_separators
+                    split,
+                    chunk_size,
+                    remaining_separators
                 )
             )
 
-    return merge_splits(good_splits, chunk_size)
+    return good_splits
+
+
+def merge_splits(splits, chunk_size, chunk_overlap):
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be greater than zero")
+
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError("chunk_overlap must be >= 0 and < chunk_size")
+
+    chunks = []
+    current_chunk = ""
+
+    for split in splits:
+
+        if len(split) > chunk_size:
+            raise ValueError("A split cannot be larger than chunk_size")
+
+        if len(current_chunk) + len(split) <= chunk_size:
+            current_chunk += split
+
+        else:
+            
+            if current_chunk:
+                chunks.append(current_chunk)
+
+            
+            available_space = chunk_size - len(split)
+            overlap_length = min(chunk_overlap, available_space)
+
+           
+            overlap = (
+                current_chunk[-overlap_length:]
+                if overlap_length > 0
+                else ""
+            )
+
+            
+            current_chunk = overlap + split
+
     
+    if current_chunk:
+        chunks.append(current_chunk)
 
-if __name__ == '__main__':
+    return chunks
+
+
+def create_chunks(text, chunk_size, chunk_overlap, separators):
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be greater than zero")
+
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError("chunk_overlap must be >= 0 and < chunk_size")
+
+    splits = recursive_split(
+        text,
+        chunk_size,
+        separators
+    )
+
+    chunks =  merge_splits(
+        splits,
+        chunk_size,
+        chunk_overlap
+    )
+
+    return chunks
+
+if __name__ == "__main__":
     text = (
-    "AWS Lambda is a serverless compute service. "
-    "Python is a programming language. "
-    "Spark supports distributed processing."
+        "AWS Lambda is serverless."
     )
 
-    chunks = recursive_split(
-    text,
-    chunk_size=90,
-    separators=["\n\n", "\n", ". ", " ", ""]
+    chunks = create_chunks(
+        text,
+        chunk_size=50,
+        chunk_overlap=10,
+        separators=["\n\n", "\n", ". ", " ", ""]
     )
 
-    print(chunks)
+    for i, chunk in enumerate(chunks, start=1):
+        print(f"Chunk {i}: {chunk!r}")
+        print(f"Length: {len(chunk)}")
+        print()
+
+
